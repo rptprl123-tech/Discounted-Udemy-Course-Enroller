@@ -91,6 +91,10 @@ scraper_dict: dict = {
     "Udemy Freebies": "uf",
     "Course Joiner": "cj",
     "Course Vania": "cv",
+    "Course Coupon Club": "ccc",
+    "Coupon Scorpion": "cc",
+    "Coupons Eagle": "ce",
+    "Online Courses OOO": "ooo",
 }
 
 LINKS = {
@@ -906,6 +910,208 @@ class Scraper:
         except:
             self.handle_exception()
 
+        self.set_attr("done", True)
+
+    def ccc(self):
+        try:
+            all_posts = []
+            self.set_attr("length", 5)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [
+                    executor.submit(
+                        self.fetch_page,
+                        f"https://coursecouponclub.com/wp-json/wp/v2/posts?per_page=50&page={p}",
+                    )
+                    for p in range(1, 6)
+                ]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    try:
+                        all_posts.extend(future.result().json())
+                    except Exception:
+                        pass
+                    self.set_attr("progress", i + 1)
+
+            self.set_attr("length", len(all_posts))
+
+            def _fetch_course_ccc(post):
+                title = unescape(post["title"]["rendered"])
+                content = self.fetch_page(post["link"]).content
+                soup = self.parse_html(content)
+                a = soup.find("a", href=lambda h: h and "trk.udemy.com" in h)
+                if not a:
+                    return None
+                link = self.cleanup_link(a["href"])
+                return title, link
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [executor.submit(_fetch_course_ccc, p) for p in all_posts]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    result = future.result()
+                    if result:
+                        title, link = result
+                        if link and "udemy.com" in link:
+                            self.append_to_list(title, link)
+                    self.set_attr("progress", i + 1)
+        except Exception:
+            self.handle_exception()
+        self.set_attr("done", True)
+
+    def cc(self):
+        try:
+            all_items = []
+            head = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.159 Safari/537.36"
+            }
+            self.set_attr("length", 5)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [
+                    executor.submit(
+                        self.fetch_page,
+                        f"https://couponscorpion.com/page/{page}/",
+                        head,
+                    )
+                    for page in range(1, 6)
+                ]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    soup = self.parse_html(future.result().content)
+                    for card in soup.find_all("div", {"class": "col_item"}):
+                        a = card.find("a")
+                        if not a:
+                            continue
+                        href = a.get("href", "")
+                        if "couponscorpion.com" not in href:
+                            continue
+                        title_tag = card.find(["h3", "h2"])
+                        title = title_tag.get_text(strip=True) if title_tag else a.get_text(strip=True)
+                        if title:
+                            all_items.append((title, href))
+                    self.set_attr("progress", i + 1)
+
+            self.set_attr("length", len(all_items))
+
+            def _fetch_coupon_cc(item):
+                title, detail_url = item
+                soup = self.parse_html(self.fetch_page(detail_url, head).content)
+                a = soup.find("a", href=lambda h: h and "out.php" in h)
+                if not a:
+                    return None
+                try:
+                    response = requests.get(a["href"], headers=head, timeout=(30, 30), allow_redirects=True)
+                    final_url = response.url
+                    if "udemy.com" in final_url:
+                        return title, self.cleanup_link(final_url)
+                except Exception:
+                    pass
+                return None
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [executor.submit(_fetch_coupon_cc, item) for item in all_items]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    result = future.result()
+                    if result:
+                        title, link = result
+                        if link:
+                            self.append_to_list(title, link)
+                    self.set_attr("progress", i + 1)
+        except Exception:
+            self.handle_exception()
+        self.set_attr("done", True)
+
+    def ce(self):
+        try:
+            all_posts = []
+            self.set_attr("length", 5)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [
+                    executor.submit(
+                        self.fetch_page,
+                        f"https://www.couponseagle.com/wp-json/wp/v2/posts?per_page=50&page={p}",
+                    )
+                    for p in range(1, 6)
+                ]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    try:
+                        all_posts.extend(future.result().json())
+                    except Exception:
+                        pass
+                    self.set_attr("progress", i + 1)
+
+            self.set_attr("length", len(all_posts))
+
+            def _fetch_course_ce(post):
+                title = unescape(post["title"]["rendered"])
+                content = self.fetch_page(post["link"]).content
+                soup = self.parse_html(content)
+                a = soup.find("a", href=lambda h: h and "udemy.com/course" in h)
+                if not a:
+                    return None
+                return title, self.cleanup_link(a["href"])
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [executor.submit(_fetch_course_ce, p) for p in all_posts]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    result = future.result()
+                    if result:
+                        title, link = result
+                        if link:
+                            self.append_to_list(title, link)
+                    self.set_attr("progress", i + 1)
+        except Exception:
+            self.handle_exception()
+        self.set_attr("done", True)
+
+    def ooo(self):
+        try:
+            all_items = []
+            head = {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/92.0.4515.159 Safari/537.36"
+            }
+            self.set_attr("length", 5)
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [
+                    executor.submit(
+                        self.fetch_page,
+                        f"https://onlinecourses.ooo/page/{page}/",
+                        head,
+                    )
+                    for page in range(1, 6)
+                ]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    soup = self.parse_html(future.result().content)
+                    for card in soup.find_all("div", {"class": "col_item"}):
+                        a = card.find("a")
+                        if not a:
+                            continue
+                        href = a.get("href", "")
+                        if "onlinecourses.ooo" not in href:
+                            continue
+                        title_tag = card.find(["h3", "h2"])
+                        title = title_tag.get_text(strip=True) if title_tag else a.get_text(strip=True)
+                        if title:
+                            all_items.append((title, href))
+                    self.set_attr("progress", i + 1)
+
+            self.set_attr("length", len(all_items))
+
+            def _fetch_coupon_ooo(item):
+                title, detail_url = item
+                soup = self.parse_html(self.fetch_page(detail_url, head).content)
+                a = soup.find("a", href=lambda h: h and "udemy.com/course" in h)
+                if not a:
+                    return None
+                return title, self.cleanup_link(a["href"])
+
+            with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+                futures = [executor.submit(_fetch_coupon_ooo, item) for item in all_items]
+                for i, future in enumerate(concurrent.futures.as_completed(futures)):
+                    result = future.result()
+                    if result:
+                        title, link = result
+                        if link:
+                            self.append_to_list(title, link)
+                    self.set_attr("progress", i + 1)
+        except Exception:
+            self.handle_exception()
         self.set_attr("done", True)
 
 
